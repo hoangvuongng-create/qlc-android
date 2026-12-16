@@ -5,7 +5,6 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothSocket
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -21,8 +20,7 @@ import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedOutputStream
-import java.util.UUID
+import HPRTAndroidSDK.HPRTPrinterHelper
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -193,13 +191,22 @@ class MainActivity : Activity() {
                     val png = android.util.Base64.decode(base64Png, android.util.Base64.DEFAULT)
                     val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size) ?: throw IllegalArgumentException("Ảnh hóa đơn không hợp lệ")
                     try {
-                        connect(device).use { socket ->
-                            BufferedOutputStream(socket.outputStream, 16 * 1024).use { out ->
-                                out.write(byteArrayOf(0x1b, 0x40))
-                                writeEscPosBitmap(bitmap, out)
-                                out.write(byteArrayOf(0x1b, 0x64, 0x03))
-                                out.flush()
+                        val printer = HPRTPrinterHelper(this@MainActivity, "MPT-II")
+                        val openResult = HPRTPrinterHelper.PortOpen("Bluetooth," + address)
+                        if (openResult != 0) {
+                            throw IllegalStateException("HPRT không kết nối được MPT-II (mã $openResult)")
+                        }
+                        try {
+                            val printResult = HPRTPrinterHelper.PrintBitmap(bitmap, 0, 0, 203)
+                            if (printResult == -1) {
+                                throw IllegalStateException("HPRT SDK báo gửi ảnh thất bại")
                             }
+                            val feedResult = HPRTPrinterHelper.PrintAndFeed(18)
+                            if (feedResult == -1) {
+                                throw IllegalStateException("Máy in nhận ảnh nhưng lệnh nạp giấy báo lỗi")
+                            }
+                        } finally {
+                            HPRTPrinterHelper.PortClose()
                         }
                     } finally {
                         if (!bitmap.isRecycled) bitmap.recycle()
@@ -220,61 +227,6 @@ class MainActivity : Activity() {
                 getSharedPreferences("qlc_printer", MODE_PRIVATE).edit().putString("address", address).putString("name", name).apply()
                 sendResult(callbackId, true, "Đã lưu máy in $name", null)
             } catch (e: Exception) { sendResult(callbackId, false, e.message ?: "Không lưu được máy in", null) }
-        }
-    }
-
-    private fun connect(device: BluetoothDevice): BluetoothSocket {
-        try { BluetoothAdapter.getDefaultAdapter()?.cancelDiscovery() } catch (_: Exception) {}
-        var socket: BluetoothSocket? = null
-        try {
-            socket = device.createRfcommSocketToServiceRecord(sppUuid)
-            socket.connect()
-            return socket
-        } catch (first: Exception) {
-            try { socket?.close() } catch (_: Exception) {}
-            val fallback = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType).invoke(device, 1) as BluetoothSocket
-            fallback.connect()
-            return fallback
-        }
-    }
-
-    // ESC * 24-dot bit-image mode is widely supported by ESC/POS thermal printers.
-    // Bulk pixel reads avoid the expensive Bitmap.getPixel call for every dot.
-    private fun writeEscPosBitmap(source: Bitmap, out: java.io.OutputStream) {
-        val targetWidth = 384
-        val targetHeight = maxOf(1, (source.height.toLong() * targetWidth / source.width).toInt())
-        val scaled = if (source.width == targetWidth) source else Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true)
-        try {
-            val width = scaled.width
-            val height = scaled.height
-            val pixels = IntArray(width * height)
-            scaled.getPixels(pixels, 0, width, 0, 0, width, height)
-            val band = ByteArray(width * 3)
-            var top = 0
-            while (top < height) {
-                java.util.Arrays.fill(band, 0.toByte())
-                for (x in 0 until width) {
-                    for (dy in 0 until 24) {
-                        val y = top + dy
-                        if (y < height) {
-                            val color = pixels[y * width + x]
-                            val gray = (android.graphics.Color.red(color) * 299 +
-                                android.graphics.Color.green(color) * 587 +
-                                android.graphics.Color.blue(color) * 114) / 1000
-                            if (gray < 180) {
-                                val byteIndex = x * 3 + dy / 8
-                                band[byteIndex] = (band[byteIndex].toInt() or (0x80 shr (dy % 8))).toByte()
-                            }
-                        }
-                    }
-                }
-                out.write(byteArrayOf(0x1b, 0x2a, 33, (width and 0xff).toByte(), ((width shr 8) and 0xff).toByte()))
-                out.write(band)
-                out.write(0x0a)
-                top += 24
-            }
-        } finally {
-            if (scaled !== source && !scaled.isRecycled) scaled.recycle()
         }
     }
 

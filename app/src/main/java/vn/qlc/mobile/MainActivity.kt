@@ -246,7 +246,7 @@ class MainActivity : Activity() {
                             }
                             connectedPrinterAddress = address
                         }
-                        val printResult = HPRTPrinterHelper.PrintBitmap(bitmap, 0, 0, 203)
+                        val printResult = HPRTPrinterHelper.PrintBitmap(bitmap, 0, 0, 200)
                         // The official HPRT sample treats only a positive PrintBitmap result as success.
                         if (printResult <= 0) {
                             throw IllegalStateException("HPRT SDK báo gửi ảnh thất bại (mã $printResult)")

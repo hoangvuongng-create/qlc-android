@@ -5,7 +5,6 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothSocket
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -19,16 +18,14 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
+import HPRTAndroidSDK.HPRTPrinterHelper
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedOutputStream
-import java.util.UUID
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private val worker = Executors.newSingleThreadExecutor()
-    private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private val siteHost = "headless-fgveksgncir-hoangvuongng-140c.wix-site-host.com"
     private var pendingCallback: String? = null
 
@@ -189,18 +186,20 @@ class MainActivity : Activity() {
                 try {
                     val address = getSharedPreferences("qlc_printer", MODE_PRIVATE).getString("address", null)
                     if (address.isNullOrBlank()) throw IllegalStateException("Chưa chọn máy in. Hãy vào Cài đặt máy in trước.")
-                    val adapter = BluetoothAdapter.getDefaultAdapter() ?: throw IllegalStateException("Không tìm thấy Bluetooth")
-                    val device = adapter.getRemoteDevice(address)
                     val png = android.util.Base64.decode(base64Png, android.util.Base64.DEFAULT)
-                    val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size) ?: throw IllegalArgumentException("Ảnh hóa đơn không hợp lệ")
+                    val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
+                        ?: throw IllegalArgumentException("Ảnh hóa đơn không hợp lệ")
                     try {
-                        connect(device).use { socket ->
-                            BufferedOutputStream(socket.outputStream, 16 * 1024).use { out ->
-                                out.write(byteArrayOf(0x1b, 0x40))
-                                writeEscPosBitmap(bitmap, out)
-                                out.write(byteArrayOf(0x1b, 0x64, 0x03))
-                                out.flush()
-                            }
+                        // Use HPRT's official MPT-II ESC SDK instead of hand-built ESC/POS bytes.
+                        HPRTPrinterHelper(this@MainActivity, "MPT-II")
+                        val opened = HPRTPrinterHelper.PortOpen("Bluetooth," + address)
+                        if (opened != 0) throw IllegalStateException("Không kết nối được MPT-II qua SDK HPRT (mã $opened)")
+                        try {
+                            val printResult = HPRTPrinterHelper.PrintBitmap(bitmap, 0, 0, 203)
+                            if (printResult == -1) throw IllegalStateException("SDK HPRT báo gửi ảnh thất bại")
+                            HPRTPrinterHelper.PrintAndFeed(18)
+                        } finally {
+                            HPRTPrinterHelper.PortClose()
                         }
                     } finally {
                         if (!bitmap.isRecycled) bitmap.recycle()

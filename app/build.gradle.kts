@@ -10,10 +10,13 @@ android {
     defaultConfig {
         applicationId = "vn.qlc.mobile"
         minSdk = 26
+        ndk { abiFilters += listOf("arm64-v8a") }
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
     }
+
+    sourceSets { getByName("main") { jniLibs.srcDirs("libs") } }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -27,4 +30,5 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation(files("libs/Android_SDK_E300_V1.01.02PRO.jar"))
 }

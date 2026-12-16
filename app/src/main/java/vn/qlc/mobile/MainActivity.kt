@@ -252,7 +252,8 @@ class MainActivity : Activity() {
                             throw IllegalStateException("HPRT SDK báo gửi ảnh thất bại (mã $printResult)")
                         }
                         val feedResult = HPRTPrinterHelper.PrintAndFeed(18)
-                        if (feedResult <= 0) {
+                        // PrintAndFeed follows the SDK manual: any result except -1 is success.
+                        if (feedResult == -1) {
                             throw IllegalStateException("Máy in nhận ảnh nhưng lệnh nạp giấy báo lỗi")
                         }
                     } finally {

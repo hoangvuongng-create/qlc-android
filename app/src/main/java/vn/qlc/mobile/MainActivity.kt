@@ -21,6 +21,7 @@ import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedOutputStream
 import java.util.UUID
 import java.util.concurrent.Executors
 
@@ -193,19 +194,18 @@ class MainActivity : Activity() {
                     val png = android.util.Base64.decode(base64Png, android.util.Base64.DEFAULT)
                     val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size) ?: throw IllegalArgumentException("Ảnh hóa đơn không hợp lệ")
                     try {
-                        val socket = connect(device)
-                        socket.use { s ->
-                            s.outputStream.use { out ->
+                        connect(device).use { socket ->
+                            BufferedOutputStream(socket.outputStream, 16 * 1024).use { out ->
                                 out.write(byteArrayOf(0x1b, 0x40))
-                                writeRaster(bitmap, out)
-                                out.write(byteArrayOf(0x0a, 0x0a, 0x0a))
+                                writeEscPosBitmap(bitmap, out)
+                                out.write(byteArrayOf(0x1b, 0x64, 0x03))
                                 out.flush()
                             }
                         }
                     } finally {
                         if (!bitmap.isRecycled) bitmap.recycle()
                     }
-                    sendResult(callbackId, true, "Đã gửi hóa đơn trực tiếp đến máy in", null)
+                    sendResult(callbackId, true, "Đã gửi hóa đơn đến máy in MPT-II", null)
                 } catch (e: Exception) {
                     sendResult(callbackId, false, e.message ?: "Không thể kết nối máy in", null)
                 }
@@ -239,27 +239,44 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun writeRaster(source: Bitmap, out: java.io.OutputStream) {
+    // ESC * 24-dot bit-image mode is widely supported by ESC/POS thermal printers.
+    // Bulk pixel reads avoid the expensive Bitmap.getPixel call for every dot.
+    private fun writeEscPosBitmap(source: Bitmap, out: java.io.OutputStream) {
         val targetWidth = 384
-        val scaled = if (source.width == targetWidth) source else Bitmap.createScaledBitmap(source, targetWidth, (source.height.toFloat() * targetWidth / source.width).toInt(), true)
-        val widthBytes = (scaled.width + 7) / 8
-        var y = 0
-        while (y < scaled.height) {
-            val rows = minOf(128, scaled.height - y)
-            val raster = ByteArray(widthBytes * rows)
-            for (ry in 0 until rows) {
-                for (x in 0 until scaled.width) {
-                    val pixel = scaled.getPixel(x, y + ry)
-                    val gray = (android.graphics.Color.red(pixel) * 299 + android.graphics.Color.green(pixel) * 587 + android.graphics.Color.blue(pixel) * 114) / 1000
-                    if (gray < 190) raster[ry * widthBytes + (x shr 3)] = (raster[ry * widthBytes + (x shr 3)].toInt() or (0x80 shr (x and 7))).toByte()
+        val targetHeight = maxOf(1, (source.height.toLong() * targetWidth / source.width).toInt())
+        val scaled = if (source.width == targetWidth) source else Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true)
+        try {
+            val width = scaled.width
+            val height = scaled.height
+            val pixels = IntArray(width * height)
+            scaled.getPixels(pixels, 0, width, 0, 0, width, height)
+            val band = ByteArray(width * 3)
+            var top = 0
+            while (top < height) {
+                java.util.Arrays.fill(band, 0.toByte())
+                for (x in 0 until width) {
+                    for (dy in 0 until 24) {
+                        val y = top + dy
+                        if (y < height) {
+                            val color = pixels[y * width + x]
+                            val gray = (android.graphics.Color.red(color) * 299 +
+                                android.graphics.Color.green(color) * 587 +
+                                android.graphics.Color.blue(color) * 114) / 1000
+                            if (gray < 180) {
+                                val byteIndex = x * 3 + dy / 8
+                                band[byteIndex] = (band[byteIndex].toInt() or (0x80 shr (dy % 8))).toByte()
+                            }
+                        }
+                    }
                 }
+                out.write(byteArrayOf(0x1b, 0x2a, 33, (width and 0xff).toByte(), ((width shr 8) and 0xff).toByte()))
+                out.write(band)
+                out.write(0x0a)
+                top += 24
             }
-            val header = byteArrayOf(0x1d, 0x76, 0x30, 0x00, (widthBytes and 0xff).toByte(), ((widthBytes shr 8) and 0xff).toByte(), (rows and 0xff).toByte(), ((rows shr 8) and 0xff).toByte())
-            out.write(header)
-            out.write(raster)
-            y += rows
+        } finally {
+            if (scaled !== source && !scaled.isRecycled) scaled.recycle()
         }
-        if (scaled !== source) scaled.recycle()
     }
 
     private fun sendResult(callbackId: String, success: Boolean, message: String, data: JSONArray?) {

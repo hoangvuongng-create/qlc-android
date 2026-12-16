@@ -107,13 +107,13 @@ class MainActivity : Activity() {
                   nativeCall("savePrinter",d.address,d.name).then(saved=>alert(saved.message||"Đã lưu máy in"));
                 });
               }
-              const connect=document.getElementById("connectPrinterButton");
-              if(connect){
+              const originalConnect=document.getElementById("connectPrinterButton");
+              if(originalConnect){
+                const connect=originalConnect.cloneNode(true);
+                originalConnect.replaceWith(connect);
                 connect.textContent="🖨 Chọn máy in Bluetooth";
-                connect.addEventListener("click",function(e){e.preventDefault();e.stopImmediatePropagation();showPrinterPicker();},true);
+                connect.addEventListener("click",function(e){e.preventDefault();e.stopImmediatePropagation();showPrinterPicker();});
               }
-              const note=document.querySelector(".printer-connect-note");
-              if(note)note.textContent="Kết nối trực tiếp với máy in Bluetooth MPT-II. Không cần mở Cleanter.";
               const nativeFetch=window.fetch.bind(window);
               window.fetch=function(input,init){
                 const url=typeof input==="string"?input:(input&&input.url)||"";

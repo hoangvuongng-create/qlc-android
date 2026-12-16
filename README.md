@@ -10,3 +10,7 @@
 
 ## Trạng thái
 Khởi tạo kho mã nguồn. Đây là dự án thử nghiệm; chưa phải bản APK phát hành và chưa xác nhận tương thích thực tế với máy in MPT-II.
+
+## Android APK signing
+
+The Android Actions workflow uses a persistent signing key when the repository Actions secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` are configured. Keep the keystore and passwords private and backed up.

@@ -32,6 +32,8 @@ class MainActivity : Activity() {
     private var pendingWebPermission: PermissionRequest? = null
     // Keep the HPRT Bluetooth port open after PrintBitmap: the SDK return value only confirms data was sent.
     private var connectedPrinterAddress: String? = null
+    // HPRTPrinterHelper owns static SDK state; initialize it once, not once per print job.
+    private var hprtInitialized = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -225,7 +227,12 @@ class MainActivity : Activity() {
                     val png = android.util.Base64.decode(base64Png, android.util.Base64.DEFAULT)
                     val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size) ?: throw IllegalArgumentException("Ảnh hóa đơn không hợp lệ")
                     try {
-                        HPRTPrinterHelper(this@MainActivity, "MPT-II")
+                        // The SDK helper has static process-wide state. Reconstructing it for each receipt
+                        // can reset the active transport while the Bluetooth port is still open.
+                        if (!hprtInitialized) {
+                            HPRTPrinterHelper(applicationContext, "MPT-II")
+                            hprtInitialized = true
+                        }
                         // Reuse the port for this printer. Do not close immediately after PrintBitmap:
                         // HPRT's official sample keeps the port open after sending the bitmap.
                         if (connectedPrinterAddress != address) {
@@ -240,11 +247,12 @@ class MainActivity : Activity() {
                             connectedPrinterAddress = address
                         }
                         val printResult = HPRTPrinterHelper.PrintBitmap(bitmap, 0, 0, 203)
-                        if (printResult == -1) {
-                            throw IllegalStateException("HPRT SDK báo gửi ảnh thất bại")
+                        // The official HPRT sample treats only a positive PrintBitmap result as success.
+                        if (printResult <= 0) {
+                            throw IllegalStateException("HPRT SDK báo gửi ảnh thất bại (mã $printResult)")
                         }
                         val feedResult = HPRTPrinterHelper.PrintAndFeed(18)
-                        if (feedResult == -1) {
+                        if (feedResult <= 0) {
                             throw IllegalStateException("Máy in nhận ảnh nhưng lệnh nạp giấy báo lỗi")
                         }
                     } finally {

@@ -30,6 +30,8 @@ class MainActivity : Activity() {
     private val siteHost = "headless-fgveksgncir-hoangvuongng-140c.wix-site-host.com"
     private var pendingCallback: String? = null
     private var pendingWebPermission: PermissionRequest? = null
+    // Keep the HPRT Bluetooth port open after PrintBitmap: the SDK return value only confirms data was sent.
+    private var connectedPrinterAddress: String? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -220,27 +222,30 @@ class MainActivity : Activity() {
                 try {
                     val address = getSharedPreferences("qlc_printer", MODE_PRIVATE).getString("address", null)
                     if (address.isNullOrBlank()) throw IllegalStateException("Chưa chọn máy in. Hãy vào Cài đặt máy in trước.")
-                    val adapter = BluetoothAdapter.getDefaultAdapter() ?: throw IllegalStateException("Không tìm thấy Bluetooth")
-                    val device = adapter.getRemoteDevice(address)
                     val png = android.util.Base64.decode(base64Png, android.util.Base64.DEFAULT)
                     val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size) ?: throw IllegalArgumentException("Ảnh hóa đơn không hợp lệ")
                     try {
-                        val printer = HPRTPrinterHelper(this@MainActivity, "MPT-II")
-                        val openResult = HPRTPrinterHelper.PortOpen("Bluetooth," + address)
-                        if (openResult != 0) {
-                            throw IllegalStateException("HPRT không kết nối được MPT-II (mã $openResult)")
+                        HPRTPrinterHelper(this@MainActivity, "MPT-II")
+                        // Reuse the port for this printer. Do not close immediately after PrintBitmap:
+                        // HPRT's official sample keeps the port open after sending the bitmap.
+                        if (connectedPrinterAddress != address) {
+                            if (connectedPrinterAddress != null) {
+                                HPRTPrinterHelper.PortClose()
+                                connectedPrinterAddress = null
+                            }
+                            val openResult = HPRTPrinterHelper.PortOpen("Bluetooth," + address)
+                            if (openResult != 0) {
+                                throw IllegalStateException("HPRT không kết nối được MPT-II (mã $openResult)")
+                            }
+                            connectedPrinterAddress = address
                         }
-                        try {
-                            val printResult = HPRTPrinterHelper.PrintBitmap(bitmap, 0, 0, 203)
-                            if (printResult == -1) {
-                                throw IllegalStateException("HPRT SDK báo gửi ảnh thất bại")
-                            }
-                            val feedResult = HPRTPrinterHelper.PrintAndFeed(18)
-                            if (feedResult == -1) {
-                                throw IllegalStateException("Máy in nhận ảnh nhưng lệnh nạp giấy báo lỗi")
-                            }
-                        } finally {
-                            HPRTPrinterHelper.PortClose()
+                        val printResult = HPRTPrinterHelper.PrintBitmap(bitmap, 0, 0, 203)
+                        if (printResult == -1) {
+                            throw IllegalStateException("HPRT SDK báo gửi ảnh thất bại")
+                        }
+                        val feedResult = HPRTPrinterHelper.PrintAndFeed(18)
+                        if (feedResult == -1) {
+                            throw IllegalStateException("Máy in nhận ảnh nhưng lệnh nạp giấy báo lỗi")
                         }
                     } finally {
                         if (!bitmap.isRecycled) bitmap.recycle()
@@ -279,6 +284,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         worker.shutdownNow()
+        try { if (connectedPrinterAddress != null) HPRTPrinterHelper.PortClose() } catch (_: Exception) {}
+        connectedPrinterAddress = null
         if (::web.isInitialized) web.destroy()
         super.onDestroy()
     }

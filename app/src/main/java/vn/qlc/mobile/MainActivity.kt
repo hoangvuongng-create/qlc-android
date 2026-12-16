@@ -44,18 +44,90 @@ class MainActivity : Activity() {
         web.settings.setSupportMultipleWindows(false)
         web.webChromeClient = WebChromeClient()
         web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                injectPrinterIntegration()
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
                 if (uri.scheme == "https" && (uri.host == siteHost || uri.host == "www.wixapis.com" || uri.host == "wix.com" || uri.host?.endsWith(".wix.com") == true)) return false
-                if (uri.scheme == "https") {
-                    Toast.makeText(this@MainActivity, "Liên kết ngoài được mở bằng trình duyệt", Toast.LENGTH_SHORT).show()
+                if (uri.scheme == "https" && uri.host != null) {
+                    return try {
+                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        true
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "Không mở được liên kết ngoài", Toast.LENGTH_SHORT).show()
+                        true
+                    }
                 }
-                return uri.host != siteHost
+                return true
             }
         }
         web.addJavascriptInterface(QLCPrinterBridge(), "QLCPrinter")
         setContentView(web)
         web.loadUrl("https://$siteHost/")
+    }
+
+    private fun injectPrinterIntegration() {
+        val script = """
+            (function(){
+              if(window.__qlcNativePrinterReady)return;
+              window.__qlcNativePrinterReady=true;
+              const callbacks={};
+              let serial=0;
+              window.onQLCPrinterResult=function(id,raw){
+                const done=callbacks[id]; if(!done)return; delete callbacks[id];
+                try{done(JSON.parse(raw));}catch(e){done({success:false,message:"Phản hồi máy in không hợp lệ"});}
+              };
+              function nativeCall(method,...args){
+                return new Promise(resolve=>{
+                  const id="qlc-"+(++serial)+"-"+Date.now();
+                  callbacks[id]=resolve;
+                  try{window.QLCPrinter[method](...args,id);}catch(e){delete callbacks[id];resolve({success:false,message:e.message||"Không gọi được Bluetooth"});}
+                });
+              }
+              function showPrinterPicker(){
+                nativeCall("pairedPrinters").then(result=>{
+                  if(!result.success){alert(result.message||"Không đọc được máy in Bluetooth");return;}
+                  const devices=result.data||[];
+                  if(!devices.length){
+                    if(confirm("Chưa thấy máy in đã ghép đôi. Mở cài đặt Bluetooth Android để ghép đôi MPT-II?"))window.QLCPrinter.openBluetoothSettings();
+                    return;
+                  }
+                  const choices=devices.map((d,i)=>(i+1)+". "+d.name+" ("+d.address+")").join("\\n");
+                  const answer=prompt("Chọn máy in đã ghép đôi:\\n"+choices+"\\n\\nNhập số thứ tự:");
+                  const index=Number(answer)-1;
+                  if(!Number.isInteger(index)||index<0||index>=devices.length)return;
+                  const d=devices[index];
+                  nativeCall("savePrinter",d.address,d.name).then(saved=>alert(saved.message||"Đã lưu máy in"));
+                });
+              }
+              const connect=document.getElementById("connectPrinterButton");
+              if(connect){
+                connect.textContent="🖨 Chọn máy in Bluetooth";
+                connect.addEventListener("click",function(e){e.preventDefault();e.stopImmediatePropagation();showPrinterPicker();},true);
+              }
+              const note=document.querySelector(".printer-connect-note");
+              if(note)note.textContent="Kết nối trực tiếp với máy in Bluetooth MPT-II. Không cần mở Cleanter.";
+              const nativeFetch=window.fetch.bind(window);
+              window.fetch=function(input,init){
+                const url=typeof input==="string"?input:(input&&input.url)||"";
+                if(url.indexOf("http://localhost:9100/print")===0){
+                  let payload={};
+                  try{payload=JSON.parse((init&&init.body)||"{}");}catch(e){return Promise.reject(new Error("Dữ liệu hóa đơn không hợp lệ"));}
+                  const image=(payload.content||[]).find(x=>x.type==="image"&&x.base64);
+                  if(!image)return Promise.reject(new Error("Không tìm thấy ảnh hóa đơn"));
+                  return nativeCall("printPng",image.base64).then(result=>{
+                    if(!result.success)throw new Error(result.message||"Không in được hóa đơn");
+                    return {ok:true,status:200,json:async()=>({status:"printed",jobId:"Bluetooth"})};
+                  });
+                }
+                return nativeFetch(input,init);
+              };
+            })();
+        """.trimIndent()
+        web.evaluateJavascript(script, null)
     }
 
     private fun hasBluetoothPermission(): Boolean {

@@ -88,7 +88,11 @@ class MainActivity : Activity() {
                 });
               }
               function showPrinterPicker(){
-                nativeCall("pairedPrinters").then(result=>{
+                nativeCall("requestBluetoothPermission").then(permission=>{
+                  if(!permission.success){alert(permission.message||"Chưa được cấp quyền Bluetooth");return;}
+                  return nativeCall("pairedPrinters");
+                }).then(result=>{
+                  if(!result)return;
                   if(!result.success){alert(result.message||"Không đọc được máy in Bluetooth");return;}
                   const devices=result.data||[];
                   if(!devices.length){

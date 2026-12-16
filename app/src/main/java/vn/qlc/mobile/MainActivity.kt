@@ -46,7 +46,7 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
-                injectPrinterIntegration()
+                if (android.net.Uri.parse(url).host == siteHost) injectPrinterIntegration()
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -124,7 +124,7 @@ class MainActivity : Activity() {
                   if(!image)return Promise.reject(new Error("Không tìm thấy ảnh hóa đơn"));
                   return nativeCall("printPng",image.base64).then(result=>{
                     if(!result.success)throw new Error(result.message||"Không in được hóa đơn");
-                    return {ok:true,status:200,json:async()=>({status:"printed",jobId:"Bluetooth"})};
+                    return new Response(JSON.stringify({status:"printed",jobId:"Bluetooth"}),{status:200,headers:{"Content-Type":"application/json"}});
                   });
                 }
                 return nativeFetch(input,init);
@@ -192,14 +192,18 @@ class MainActivity : Activity() {
                     val device = adapter.getRemoteDevice(address)
                     val png = android.util.Base64.decode(base64Png, android.util.Base64.DEFAULT)
                     val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size) ?: throw IllegalArgumentException("Ảnh hóa đơn không hợp lệ")
-                    val socket = connect(device)
-                    socket.use { s ->
-                        s.outputStream.use { out ->
-                            out.write(byteArrayOf(0x1b, 0x40))
-                            writeRaster(bitmap, out)
-                            out.write(byteArrayOf(0x0a, 0x0a, 0x0a))
-                            out.flush()
+                    try {
+                        val socket = connect(device)
+                        socket.use { s ->
+                            s.outputStream.use { out ->
+                                out.write(byteArrayOf(0x1b, 0x40))
+                                writeRaster(bitmap, out)
+                                out.write(byteArrayOf(0x0a, 0x0a, 0x0a))
+                                out.flush()
+                            }
                         }
+                    } finally {
+                        if (!bitmap.isRecycled) bitmap.recycle()
                     }
                     sendResult(callbackId, true, "Đã gửi hóa đơn trực tiếp đến máy in", null)
                 } catch (e: Exception) {
@@ -256,7 +260,6 @@ class MainActivity : Activity() {
             y += rows
         }
         if (scaled !== source) scaled.recycle()
-        source.recycle()
     }
 
     private fun sendResult(callbackId: String, success: Boolean, message: String, data: JSONArray?) {

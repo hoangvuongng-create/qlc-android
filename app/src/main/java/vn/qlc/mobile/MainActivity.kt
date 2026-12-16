@@ -151,15 +151,14 @@ class MainActivity : Activity() {
     }
 
     private fun hasBluetoothPermission(): Boolean {
-        // With targetSdk 30, Android keeps the legacy install-time BLUETOOTH/BLUETOOTH_ADMIN
-        // permission model. This is needed by the HPRT SDK, whose PortOpen() calls
-        // BluetoothAdapter.cancelDiscovery() internally.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || applicationInfo.targetSdkVersion <= Build.VERSION_CODES.R) {
-            return checkSelfPermission(Manifest.permission.BLUETOOTH) == PackageManager.PERMISSION_GRANTED &&
-                checkSelfPermission(Manifest.permission.BLUETOOTH_ADMIN) == PackageManager.PERMISSION_GRANTED
+        // Android 12+ requires runtime Nearby devices permissions even when targetSdk is 30.
+        // The HPRT SDK also calls BluetoothAdapter.cancelDiscovery(), so SCAN must be granted.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
+                checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
         }
-        return checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
-            checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+        return checkSelfPermission(Manifest.permission.BLUETOOTH) == PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_ADMIN) == PackageManager.PERMISSION_GRANTED
     }
 
     private fun requestBluetoothPermission(callbackId: String) {

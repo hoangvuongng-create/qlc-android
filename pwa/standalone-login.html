@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#234b2b"><title>QLC Pro — Đăng nhập</title>
+<style>
+:root{--green:#234b2b;--deep:#17351d;--gold:#d6b76a;--paper:#f5f7f2}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:linear-gradient(145deg,var(--deep),var(--green));font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#17251a;display:grid;place-items:center;padding:22px}
+main{width:min(100%,420px)}.brand{color:white;text-align:center;margin-bottom:25px}.logo{width:68px;height:68px;border:2px solid var(--gold);border-radius:20px;display:grid;place-items:center;margin:0 auto 12px;font-size:27px;font-weight:900;color:var(--gold);box-shadow:0 8px 25px #0003}.brand h1{font-size:25px;margin:0}.brand p{margin:6px 0;color:#d5e0d4;font-size:14px}
+.panel{background:var(--paper);border-radius:22px;padding:27px 24px;box-shadow:0 20px 60px #0003}.panel h2{margin:0 0 6px;font-size:22px}.hint{font-size:13px;color:#687469;margin:0 0 22px}label{display:block;font-size:13px;font-weight:650;margin:14px 0 7px}input{width:100%;border:1px solid #d4ddd2;border-radius:12px;padding:14px;font:inherit;background:white;outline-color:var(--green)}button{width:100%;margin-top:20px;border:0;border-radius:12px;background:var(--green);color:white;padding:14px;font:700 15px system-ui;cursor:pointer}button:disabled{opacity:.55}.notice{font-size:12px;line-height:1.55;color:#657166;margin-top:17px}.status{display:none;margin-top:14px;padding:12px;border-radius:10px;background:#fff0dc;color:#7b4c11;font-size:13px}.foot{text-align:center;color:#c7d4c5;font-size:11px;margin-top:20px}
+</style>
+</head>
+<body><main>
+<header class="brand"><div class="logo">QLC</div><h1>QLC Pro</h1><p>Quản lý cước WiFi • Bản độc lập đang phát triển</p></header>
+<section class="panel"><h2>Đăng nhập</h2><p class="hint">Sử dụng tài khoản QLC Pro của anh/chị</p>
+<form id="login"><label for="email">Email</label><input id="email" type="email" autocomplete="username" placeholder="Nhập email" required>
+<label for="password">Mật khẩu</label><input id="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required>
+<button id="submit" type="submit">Đăng nhập</button></form>
+<div id="status" class="status" role="status"></div>
+<p class="notice">Đây là giao diện đăng nhập độc lập đang được dựng. Chưa kết nối xác thực Supabase nên chưa nhận tài khoản và không thay thế bản QLC đang hoạt động.</p>
+</section><div class="foot">QLC Pro • Bảo toàn dữ liệu hệ thống hiện tại</div></main>
+<script>
+const form=document.getElementById('login'),statusBox=document.getElementById('status'),btn=document.getElementById('submit');
+form.addEventListener('submit',e=>{e.preventDefault();statusBox.style.display='block';statusBox.textContent='Giao diện đã sẵn sàng; bước tiếp theo là cấu hình Supabase Auth và phân quyền dữ liệu. Chưa gửi thông tin đăng nhập đi đâu cả.';});
+</script></body></html>

@@ -1,0 +1,7 @@
+name = "qlc-pro"
+main = "worker.js"
+compatibility_date = "2026-12-18"
+
+[assets]
+directory = "./pwa"
+binding = "ASSETS"

@@ -271,6 +271,10 @@ class MainActivity : Activity() {
                 out.write(byteArrayOf(0x1b, 0x2a, 33, (width and 0xff).toByte(), ((width shr 8) and 0xff).toByte()))
                 out.write(band)
                 out.write(0x0a)
+                out.flush()
+                // MPT-II's Bluetooth receive buffer can choke on a continuous large bitmap.
+                // Pace each 24-dot stripe so the printer drains its buffer before the next one.
+                Thread.sleep(12)
                 top += 24
             }
         } finally {

@@ -1,0 +1,1 @@
+{"name":"QLC Pro - Quản Lý Cước","short_name":"QLC Pro","description":"Quản lý khách hàng và thu cước WiFi","start_url":"./index.html","scope":"./","display":"standalone","background_color":"#234b2b","theme_color":"#234b2b","orientation":"any","icons":[{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}

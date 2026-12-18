@@ -26,6 +26,9 @@ import java.util.UUID
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
+    companion object {
+        private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+    }
     private lateinit var web: WebView
     private val worker = Executors.newSingleThreadExecutor()
     private val siteHost = "headless-fgveksgncir-hoangvuongng-140c.wix-site-host.com"

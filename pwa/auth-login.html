@@ -21,6 +21,6 @@ form.addEventListener('submit',async e=>{e.preventDefault();btn.disabled=true;bt
 try{const {data,error}=await supabase.auth.signInWithPassword({email:document.getElementById('email').value.trim(),password:document.getElementById('password').value});if(error)throw error;
 const {data:api,error:apiErr}=await supabase.functions.invoke('qlc-pro-api',{body:{action:'queryCustomers',query:{mode:'count'}}});
 if(apiErr)throw apiErr;if(api?.error)throw new Error(api.error);
-show('Đăng nhập Supabase thành công. API QLC xác nhận quyền truy cập. Số khách trong phạm vi tài khoản: '+(api.count??'đã xác thực')+'. Giao diện quản lý dữ liệu tiếp tục được tích hợp.',true);
+show('Đăng nhập thành công. Đang mở danh sách khách hàng…',true);setTimeout(()=>location.href='standalone-customers.html',700);
 }catch(err){show(err?.message||'Không đăng nhập được. Kiểm tra email, mật khẩu và quyền truy cập.');}finally{btn.disabled=false;btn.textContent='Đăng nhập an toàn';}});
 </script></body></html>

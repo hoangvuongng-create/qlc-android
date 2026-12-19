@@ -1,6 +1,12 @@
 name: Publish QLC Pro Recovery Preview
 on:
   workflow_dispatch:
+  push:
+    branches: [ qlc-pro-recovery ]
+    paths:
+      - 'pwa/**'
+      - 'RECOVERY_TEST_PLAN.md'
+      - '.github/workflows/recovery-preview.yml'
 permissions:
   contents: read
   pages: write

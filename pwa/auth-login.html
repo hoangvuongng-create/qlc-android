@@ -22,6 +22,6 @@ forgot.addEventListener('click',async()=>{const address=email.value.trim();if(!a
 supabase.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){recoveryMode=true;document.querySelector('.panel h2').textContent='Đặt mật khẩu mới';document.querySelector('label[for=password]').textContent='Mật khẩu mới';btn.textContent='Lưu mật khẩu mới';forgot.hidden=true;}});
 form.addEventListener('submit',async e=>{e.preventDefault();btn.disabled=true;btn.textContent='Đang xác thực…';box.style.display='none';
 try{if(recoveryMode){const {error}=await supabase.auth.updateUser({password:password.value});if(error)throw error;show('Đổi mật khẩu thành công. Anh đăng nhập lại bằng mật khẩu mới nhé.',true);password.value='';history.replaceState({},'',location.pathname);recoveryMode=false;document.querySelector('.panel h2').textContent='Đăng nhập';document.querySelector('label[for=password]').textContent='Mật khẩu';btn.textContent='Đăng nhập an toàn';forgot.hidden=false;return;}const {data,error}=await supabase.auth.signInWithPassword({email:email.value.trim(),password:password.value});if(error)throw error;
-show('Đăng nhập thành công. Đang mở QLC Pro…',true);setTimeout(()=>location.href='standalone-customers.html',700);
+show('Đăng nhập thành công. Đang mở QLC Pro…',true);setTimeout(()=>location.href='recovery-index.html',700);
 }catch(err){show(err?.message||'Không đăng nhập được. Kiểm tra email, mật khẩu và quyền truy cập.');}finally{btn.disabled=false;btn.textContent='Đăng nhập an toàn';}});
 </script></body></html>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QLC Pro — Danh sách khách hàng</title>
+<style>
+:root{color-scheme:light;--green:#145b43;--bg:#f3f7f5;--line:#dce7e1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:16px system-ui,-apple-system,sans-serif;color:#17352a}
+header{background:var(--green);color:white;padding:18px 16px}header h1{font-size:20px;margin:0}header p{margin:4px 0 0;font-size:13px;opacity:.85}
+main{max-width:760px;margin:auto;padding:16px}.notice{background:#fff3d8;border:1px solid #ead39a;padding:12px;border-radius:12px;font-size:13px;line-height:1.5}
+.search{display:flex;gap:8px;margin:14px 0}.search input{flex:1;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px}.search button{background:var(--green);color:white;border:0;border-radius:10px;padding:0 16px}
+.item{background:white;border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}.item h3{margin:0 0 8px;font-size:17px}.meta{font-size:13px;color:#557065;line-height:1.7}.account{display:flex;justify-content:space-between;gap:8px;background:#edf5f0;padding:9px;border-radius:8px;margin-top:8px;font-weight:600;word-break:break-all}.account button{border:0;background:transparent;color:var(--green);font-weight:700}.empty{text-align:center;color:#698075;padding:28px}
+</style></head>
+<body><header><h1>QLC Pro</h1><p>Danh sách khách hàng · Bản giao diện phục hồi</p></header>
+<main><div class="notice"><b>Bản thử giao diện</b><br>Chưa kết nối dữ liệu khách hàng thật. Trước khi nối dữ liệu cần kiểm tra quyền truy cập và bảo vệ dữ liệu theo từng tài khoản.</div>
+<div class="search"><input id="q" placeholder="Tìm tên, account, SĐT, địa chỉ…"><button onclick="search()">Tìm</button></div>
+<div id="list" class="empty">Nhập từ khóa rồi bấm Tìm. Dữ liệu mẫu chỉ dùng để kiểm tra giao diện.</div>
+</main>
+<script>
+const demo=[{name:"Nguyễn Văn An",account:"an.nguyen@example",phone:"09xx xxx 123",address:"Ấp Khu 4",plan:"WiFi 6",fee:"195.000đ"},{name:"Trần Thị Bình",account:"binh.tran@example",phone:"09xx xxx 456",address:"Cụm 2",plan:"WiFi 6",fee:"205.000đ"}];
+function search(){let q=document.getElementById("q").value.trim().toLocaleLowerCase("vi");let rows=demo.filter(x=>Object.values(x).join(" ").toLocaleLowerCase("vi").includes(q));document.getElementById("list").innerHTML=rows.length?rows.map(x=>'<article class="item"><h3>'+x.name+'</h3><div class="meta">'+x.phone+' · '+x.address+'<br>'+x.plan+' · '+x.fee+'</div><div class="account"><span>'+x.account+'</span><button onclick="navigator.clipboard.writeText(\''+x.account+'\')">Sao chép</button></div></article>').join(""):'<div class="empty">Không tìm thấy khách hàng.</div>'}
+</script></body></html>
